@@ -1,0 +1,95 @@
+// Code.gs
+const SPREADSHEET_ID = '1kagpsKgPpA95ZKReT4eCHVpVEPRbrpkz0r2geYbs9QY'; 
+const SS = SpreadsheetApp.openById(SPREADSHEET_ID);
+const SHEET_BOOKINGS = 'bookings';
+const SHEET_ROOMS = 'rooms';
+
+function doGet(e) {
+  const params = e.parameter || {};
+  const sheet = getSheet_(SHEET_BOOKINGS);
+  const values = sheet.getDataRange().getValues(); // header + rows
+  const [header, ...rows] = values;
+  const data = rows.map(r => Object.fromEntries(header.map((h,i)=>[h, r[i]])));
+
+  // ตัวกรองง่ายๆ: เอาการจองเฉพาะเดือน/ห้อง (ถ้าส่งมา)
+  const month = params.month; // ex: '2025-09'
+  const room_id = params.room_id;
+
+  let out = data;
+  if (month) out = out.filter(x => (x.date || '').startsWith(month));
+  if (room_id) out = out.filter(x => String(x.room_id) === String(room_id));
+
+  return ContentService
+    .createTextOutput(JSON.stringify(out))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000); // กันเขียนชนกัน 30 วิ
+
+  try {
+    const body = JSON.parse(e.postData.contents);
+    validate(body); // ตรวจความถูกต้องเบื้องต้น
+
+    // เช็กชนเวลาก่อนบันทึก
+    if (isOverlapping(body)) {
+      return json({ ok: false, error: 'เวลานี้ถูกจองแล้ว' });
+    }
+
+    const sheet = SpreadsheetApp.getActive().getSheetByName(SHEET_BOOKINGS);
+    const id = Utilities.getUuid();
+    const created_at = new Date();
+    sheet.appendRow([
+      id,
+      body.date,
+      body.room_id,
+      body.startTime,
+      body.endTime,
+      body.booker,
+      body.phone,
+      body.zoom,
+      body.documents || '',
+      created_at
+    ]);
+
+    return json({ ok: true, id });
+  } catch (err) {
+    return json({ ok: false, error: String(err) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function json(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function validate(b) {
+  const required = ['date','room_id','startTime','endTime','booker','phone'];
+  required.forEach(k => {
+    if (!b[k]) throw `ต้องระบุ ${k}`;
+  });
+  if (b.endTime <= b.startTime) throw 'เวลาสิ้นสุดต้องมากกว่าเวลาเริ่มต้น';
+}
+
+function isOverlapping(b) {
+  const sheet = SpreadsheetApp.getActive().getSheetByName(SHEET_BOOKINGS);
+  const [header, ...rows] = sheet.getDataRange().getValues();
+  const idx = Object.fromEntries(header.map((h,i)=>[h,i]));
+  const sameDaySameRoom = rows.filter(r =>
+    r[idx.date] === b.date && String(r[idx.room_id]) === String(b.room_id)
+  );
+  // ชนเวลาถ้า start < booking.end && end > booking.start (ช่วงทับกันแบบครึ่งเปิด)
+  return sameDaySameRoom.some(r =>
+    b.startTime < r[idx.end_time] && b.endTime > r[idx.start_time]
+  );
+}
+
+function getSheet_(name) {
+  const sh = SS.getSheetByName(name) || SS.insertSheet(name);
+  const headers = ['id','date','room_id','start_time','end_time','booker','phone','zoom','documents','created_at'];
+  if (sh.getLastRow() === 0) sh.appendRow(headers);
+  return sh;
+}

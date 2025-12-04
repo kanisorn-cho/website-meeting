@@ -1,0 +1,8 @@
+This is a placeholder file for images. You can store images for your meeting room booking web app here.
+
+Possible image types to add:
+- Logo for the meeting room booking system
+- Images of the meeting rooms
+- Icons for different room types
+- Background images
+- User avatars

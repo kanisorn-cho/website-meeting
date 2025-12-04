@@ -1,0 +1,23 @@
+# Logo Instructions
+
+To create the logo_mpd.png file for your meeting room booking system:
+
+1. Create a square image (recommended size: 200x200 pixels or 400x400 pixels)
+2. Design a logo that represents "Meeting Room Booking" or "ตำรวจน้ำ" (Marine Police)
+3. Save the image as logo_mpd.png in the images folder
+
+Alternative options:
+- Use an online logo maker
+- Hire a designer
+- Use a relevant icon
+
+If you want to create a simple logo yourself, you can use:
+- Canva (free online design tool)
+- GIMP (free image editor)
+- Adobe Illustrator or Photoshop (if available)
+
+The logo should be:
+- Square-shaped
+- Clear and recognizable
+- Appropriate for a Marine Police meeting room booking system
+- High quality (PNG format with transparency if needed)
